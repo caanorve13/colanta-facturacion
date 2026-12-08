@@ -15,7 +15,7 @@
 <title>Colanta por ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-03.1";
+var VERSION="2026-12-08";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 (function(){try{fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION="([^"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}catch(e){}})();
 </script>
@@ -176,8 +176,6 @@ main .wrap{gap:14px;padding-top:12px}
 .dias .mh{margin:0;padding:10px 14px 6px;background:var(--bg);border-bottom:1px solid var(--soft)}
 .det{border-top:1px solid var(--soft)}
 .notas .dia{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-.ut{font-size:12.5px;color:var(--muted);padding:1px 0 6px;border-bottom:1px dotted var(--line);font-variant-numeric:tabular-nums}.ut b{color:var(--pag)}.li:has(+.ut){border-bottom:0}
-.uts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--muted)}.uts b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}.uts div:last-child b{color:var(--pag)}
 </style>
 </head>
 <body>
@@ -237,21 +235,6 @@ var OCULTAS={"04":1,"05":1};
 function visibles(l){return l.filter(function(x){return !OCULTAS[x.r]})}
 var MESN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 
-/* En cuánto se vendería cada factura de compra (precios de venta) y la utilidad sobre lo que costó. */
-var VENTA={};
-function util(x){var u=VENTA[x.id];return (u&&!u[1]&&!u[2]&&u[0])?{venta:u[0],gana:u[0]-x.t}:null}
-function soloCanastas(x){var u=VENTA[x.id];return !!(u&&u[2]&&!u[0]&&!u[1])}
-function lineaUtil(x){
-  var u=VENTA[x.id];if(!u)return "";
-  if(soloCanastas(x))return '<div class="ut">Canastas (envase): no cuentan en la utilidad</div>';
-  if(u[2])return '<div class="ut">Trae canastas mezcladas: utilidad sin calcular</div>';
-  if(u[1])return '<div class="ut">Falta el precio de '+u[1]+(u[1]===1?' producto':' productos')+'</div>';
-  if(!u[0])return "";
-  if(x.nc)return '<div class="ut">Se vendía en '+peso(u[0])+'</div>';
-  return '<div class="ut">Se vende en '+peso(u[0])+' · <b>Utilidad '+peso(u[0]-x.t)+'</b></div>';
-}
-function sumaUtil(items){var r={venta:0,gana:0,n:0,de:0};items.forEach(function(x){var s=x.nc?-1:1;if(!x.nc&&!soloCanastas(x))r.de++;var u=util(x);if(u){r.venta+=s*u.venta;r.gana+=s*u.gana;if(!x.nc)r.n++}});return r}
-function traerUtil(pintar){fetch("https://ruta-x4sgkpyvna-uc.a.run.app/utilidad").then(function(r){return r.json()}).then(function(j){VENTA=j.facturas||{};pintar()}).catch(function(){})}
 var FACT=[];   /* facturas: {mes,d,iso,r,nc,n,t,pg} pg=1 si Colanta ya la cobró con un recibo de caja */
 var PAGRUTA={}; /* rutas de las que llegan recibos de Tesorería (solo en ellas se muestra pagada / falta pagar) */
 var PAG=[];    /* pagos:    {mes,d,iso,r,cli,t} */
@@ -319,7 +302,7 @@ function render(){
 
   if(st.v==="f")vistaFacturado();else if(st.cli)vistaCliente();else vistaPagado();
 
-  document.getElementById("nota").textContent=st.v==="f"?"Utilidad: lo que se recibiría vendiendo esos productos a los precios de venta de hoy, menos lo que se pagó por la factura. Las dos cifras con IVA.":"";
+  document.getElementById("nota").textContent="";
 }
 
 function nDia(iso){return +iso.split("-")[2]}
@@ -343,14 +326,9 @@ function faltaPagar(){
   FACT.forEach(function(x){if(!x.nc&&!x.pg&&PAGRUTA[x.r]&&enRango(x)&&(st.ruta==="all"||x.r===st.ruta)){n++;v+=x.t}});
   return '<div class="d fp"><i class="pg"></i>Falta pagar a Colanta: <b>'+peso(v)+'</b> · '+n+(n===1?' factura':' facturas')+'</div>';
 }
-function resumenUtil(){
-  var u=sumaUtil(FACT.filter(function(x){return enRango(x)&&(st.ruta==="all"||x.r===st.ruta)}));
-  if(!u.n)return "";
-  return '<div class="uts"><div>Si se vende todo<b>'+peso(u.venta)+'</b></div><div>Utilidad<b>'+peso(u.gana)+'</b></div></div>'+(u.n<u.de?'<div class="d">Calculado en '+u.n+' de '+u.de+' facturas</div>':'');
-}
 function vistaFacturado(){
   var s=sumaFact(st.ruta);
-  document.getElementById("res").innerHTML='<div class="q">Facturado · '+etiquetaRuta(st.ruta)+' · '+periodoTxt()+'</div><div class="big">'+peso(s.neto)+'</div><div class="d">'+s.c+(s.c===1?' factura':' facturas')+(s.cn?' menos '+s.cn+(s.cn===1?' nota crédito':' notas crédito')+' ('+peso(s.n)+')':'')+'</div>'+faltaPagar()+resumenUtil();
+  document.getElementById("res").innerHTML='<div class="q">Facturado · '+etiquetaRuta(st.ruta)+' · '+periodoTxt()+'</div><div class="big">'+peso(s.neto)+'</div><div class="d">'+s.c+(s.c===1?' factura':' facturas')+(s.cn?' menos '+s.cn+(s.cn===1?' nota crédito':' notas crédito')+' ('+peso(s.n)+')':'')+'</div>'+faltaPagar();
   document.getElementById("tit-dias").textContent="Toque un día para ver las facturas";
   var dias={};
   FACT.forEach(function(x){if(enRango(x)&&(st.ruta==="all"||x.r===st.ruta)){var o=dias[x.iso]||(dias[x.iso]={v:0,rt:{},it:[]});var t=x.nc?-x.t:x.t;o.v+=t;o.rt[x.r]=(o.rt[x.r]||0)+t;o.it.push(x)}});
@@ -365,7 +343,7 @@ function vistaFacturado(){
         var it=o.it.filter(function(x){return x.r===k});if(!it.length)return;
         var sum=it.reduce(function(a,x){return a+(x.nc?-x.t:x.t)},0);
         det+='<div><h3><span class="t"><span class="dot2" style="background:'+COL[k]+'"></span>'+etiquetaRuta(k)+'</span><span>'+peso(sum)+'</span></h3>'+
-          it.map(function(x){var pt=(!x.nc&&PAGRUTA[x.r])?'<i class="pg'+(x.pg?' ok':'')+'" title="'+(x.pg?'Pagada a Colanta':'Falta pagar a Colanta')+'"></i>':'';return '<div class="li"><span class="'+(x.nc?"nc":"")+'">'+pt+(x.nc?"Nota crédito ":"Factura ")+x.n+'</span><span class="'+(x.nc?"nc":"")+'">'+(x.nc?"-":"")+peso(x.t)+'</span></div>'+lineaUtil(x)}).join("")+'</div>';
+          it.map(function(x){var pt=(!x.nc&&PAGRUTA[x.r])?'<i class="pg'+(x.pg?' ok':'')+'" title="'+(x.pg?'Pagada a Colanta':'Falta pagar a Colanta')+'"></i>':'';return '<div class="li"><span class="'+(x.nc?"nc":"")+'">'+pt+(x.nc?"Nota crédito ":"Factura ")+x.n+'</span><span class="'+(x.nc?"nc":"")+'">'+(x.nc?"-":"")+peso(x.t)+'</span></div>'}).join("")+'</div>';
       });
       det+='</div>';}
     return '<div class="dia"><button data-dia="'+iso+'" aria-expanded="'+ab+'">'+etqDia(iso)+'<span class="bar">'+barra+'</span><span class="v'+(o.v<0?" neg":"")+'">'+peso(o.v)+'</span></button>'+det+'</div>';
@@ -469,7 +447,7 @@ function cargar(clave){
       var f=fecha(c[9])||fecha(c[1]),tot=Math.round(parseFloat(String(c[6]).replace(/[^0-9.\-]/g,"")));
       if(!c[0]||!f||!tot||seen[c[0]])return;seen[c[0]]=1;
       var mes=f[0]+"-"+f[1];
-      FACT.push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:codigoRuta(c[4]),nc:String(c[2]).trim()==="91",id:String(c[0]),n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
+      FACT.push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:codigoRuta(c[4]),nc:String(c[2]).trim()==="91",n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
     });
     FACT=visibles(FACT);
     PAGRUTA={};FACT.forEach(function(x){if(x.pg)PAGRUTA[x.r]=1});
@@ -508,8 +486,6 @@ function iniciar(clave){
   setInterval(function(){cargar(clave).catch(function(){})},300000);
 }
 iniciar(CLAVE);
-traerUtil(function(){if(st.mes)render()});
-setInterval(function(){traerUtil(function(){if(st.mes)render()})},300000);
 </script>
 </body>
 </html>

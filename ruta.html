@@ -13,7 +13,7 @@
 <title>Mi ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-03";
+var VERSION="2026-12-08";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 (function(){try{fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION="([^"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}catch(e){}})();
 </script>
@@ -185,8 +185,6 @@ main .wrap{gap:14px;padding-top:12px}
 .pg.ok{background:var(--pag);border-color:var(--pag)}
 .pg.ok::after{content:"";width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .err{padding:40px 16px;text-align:center;color:var(--muted)}
-.ut{font-size:12.5px;color:var(--muted);padding:1px 0 6px;border-bottom:1px dotted var(--line);font-variant-numeric:tabular-nums}.ut b{color:var(--pag)}.li:has(+.ut){border-bottom:0}
-.uts{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--muted)}.uts b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}.uts div:last-child b{color:var(--pag)}
 </style>
 </head><body>
 <header class="top pad"><div class="wrap"><div class="ruta-h" id="cab"></div></div></header>
@@ -196,21 +194,6 @@ main .wrap{gap:14px;padding-top:12px}
 <p class="fin" id="fin"></p>
 </div></main>
 <script>
-/* En cuánto se vendería cada factura de compra (precios de venta) y la utilidad sobre lo que costó. */
-var VENTA={};
-function util(x){var u=VENTA[x.id];return (u&&!u[1]&&!u[2]&&u[0])?{venta:u[0],gana:u[0]-x.t}:null}
-function soloCanastas(x){var u=VENTA[x.id];return !!(u&&u[2]&&!u[0]&&!u[1])}
-function lineaUtil(x){
-  var u=VENTA[x.id];if(!u)return "";
-  if(soloCanastas(x))return '<div class="ut">Canastas (envase): no cuentan en la utilidad</div>';
-  if(u[2])return '<div class="ut">Trae canastas mezcladas: utilidad sin calcular</div>';
-  if(u[1])return '<div class="ut">Falta el precio de '+u[1]+(u[1]===1?' producto':' productos')+'</div>';
-  if(!u[0])return "";
-  if(x.nc)return '<div class="ut">Se vendía en '+peso(u[0])+'</div>';
-  return '<div class="ut">Se vende en '+peso(u[0])+' · <b>Utilidad '+peso(u[0]-x.t)+'</b></div>';
-}
-function sumaUtil(items){var r={venta:0,gana:0,n:0,de:0};items.forEach(function(x){var s=x.nc?-1:1;if(!x.nc&&!soloCanastas(x))r.de++;var u=util(x);if(u){r.venta+=s*u.venta;r.gana+=s*u.gana;if(!x.nc)r.n++}});return r}
-function traerUtil(pintar){fetch("https://ruta-x4sgkpyvna-uc.a.run.app/utilidad").then(function(r){return r.json()}).then(function(j){VENTA=j.facturas||{};pintar()}).catch(function(){})}
 var TOK={"01": "2ekw6mhkig", "04": "06rovqykcg", "02": "s50wlyv3xk", "05": "y1mhpv3vr4"};
 var NOM={"01":"Filandia","02":"Salento","04":"Popular","05":"Centro"};
 var DISP={"01":"001","04":"003","02":"004","05":"005"};
@@ -240,15 +223,12 @@ function pintar(F){
     var v=it.reduce(function(a,x){return a+(x.nc?-x.t:x.t)},0),f=it.filter(function(x){return !x.nc}).length,n=it.length-f;
     tot+=v;nf+=f;nn+=n;
     out+='<div class="dia"><div class="cab">'+diaTxt(iso)+'<span><span class="v">'+peso(v)+'</span><span class="c">'+f+(f===1?" factura":" facturas")+(n?" · "+n+(n===1?" nota crédito":" notas crédito"):"")+'</span></span></div><div class="det">'+
-      it.map(function(x){var pt=(!x.nc&&conPago)?'<i class="pg'+(x.pg?' ok':'')+'"></i>':'';return '<div class="li"><span class="'+(x.nc?"nc":"")+'">'+pt+(x.nc?"Nota crédito ":"Factura ")+x.n+'</span><span class="'+(x.nc?"nc":"")+'">'+(x.nc?"-":"")+peso(x.t)+'</span></div>'+lineaUtil(x)}).join("")+'</div></div>';
+      it.map(function(x){var pt=(!x.nc&&conPago)?'<i class="pg'+(x.pg?' ok':'')+'"></i>':'';return '<div class="li"><span class="'+(x.nc?"nc":"")+'">'+pt+(x.nc?"Nota crédito ":"Factura ")+x.n+'</span><span class="'+(x.nc?"nc":"")+'">'+(x.nc?"-":"")+peso(x.t)+'</span></div>'}).join("")+'</div></div>';
   });
   document.getElementById("res").innerHTML='<div class="q">Últimos '+isos.length+' días</div><div class="big">'+peso(tot)+'</div><div class="d">'+nf+(nf===1?" factura":" facturas")+(nn?" menos "+nn+(nn===1?" nota crédito":" notas crédito"):"")+'</div>'+(conPago?'<div class="d" style="margin-top:6px"><i class="pg"></i>Falta pagar a Colanta: <b>'+peso(sinPagar)+'</b> · '+nSin+(nSin===1?" factura":" facturas")+'</div>':"");
-  var ut=sumaUtil(F.filter(function(x){return isos.indexOf(x.iso)>=0}));
-  if(ut.n)document.getElementById("res").insertAdjacentHTML("beforeend",'<div class="uts"><div>Si se vende todo<b>'+peso(ut.venta)+'</b></div><div>Utilidad<b>'+peso(ut.gana)+'</b></div></div>'+(ut.n<ut.de?'<div class="d">Calculado en '+ut.n+' de '+ut.de+' facturas</div>':''));
   document.getElementById("dias").innerHTML=out||'<p class="vacio">Todavía no hay facturas cargadas.</p>';
   var d=new Date();document.getElementById("fin").textContent="Actualizado "+d.getDate()+"/"+(d.getMonth()+1)+" "+pad(d.getHours())+":"+pad(d.getMinutes());
 }
-var ULTIMAS=null;
 function cargar(){
   var url="https://docs.google.com/spreadsheets/d/e/"+CLAVE+"/pub?gid=0&single=true&output=csv&t="+Date.now();
   return fetch(url).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
@@ -258,9 +238,9 @@ function cargar(){
       if(!c[0]||!iso||!tot||seen[c[0]])return;seen[c[0]]=1;
       if(c[0]&&String(c[11]||'').trim())HAYPAGO=1;
       if(codigoRuta(c[4])!==RUTA)return;
-      F.push({id:String(c[0]),iso:iso,nc:String(c[2]).trim()==="91"?1:0,n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
+      F.push({iso:iso,nc:String(c[2]).trim()==="91"?1:0,n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
     });
-    ULTIMAS=F;pintar(F);
+    pintar(F);
   });
 }
 if(!RUTA){
@@ -269,7 +249,6 @@ if(!RUTA){
   document.getElementById("cab").innerHTML='<span class="dot" style="background:'+COL[RUTA]+'"></span><div><h1>'+NOM[RUTA]+'</h1><small>Ruta '+DISP[RUTA]+'</small></div>';
   document.title=NOM[RUTA];
   cargar().catch(function(){document.getElementById("fin").textContent="No pude leer las facturas. Intente de nuevo en un momento."});
-  traerUtil(function(){if(ULTIMAS)pintar(ULTIMAS)});
   setInterval(function(){cargar().catch(function(){})},300000);
 }
 </script></body></html>
