@@ -15,7 +15,7 @@
 <title>Colanta por ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-03";
+var VERSION="2026-12-03.1";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 (function(){try{fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION="([^"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}catch(e){}})();
 </script>
@@ -232,6 +232,9 @@ var CIFRADO="U2FsdGVkX18acXZA8tk1Pmy9bBWJZGRXJc1qJe6y9Msnohop9Px/T9Vjx6uWExEAaHs
 var NOM={"01":"Filandia","02":"Salento","04":"Popular","05":"Centro","xx":"Sin ruta","ot":"Otro"};
 var COL={"01":"var(--r01)","02":"var(--r02)","04":"var(--r04)","05":"var(--r05)","xx":"var(--rot)","ot":"var(--rot)"};
 var SEM=["dom","lun","mar","mié","jue","vie","sáb"];
+/* Popular (04) y Centro (05) todavía no se muestran: ni en las rutas ni en los totales. Para volver a verlas, dejar esto vacío y devolver sus códigos en «rutas». */
+var OCULTAS={"04":1,"05":1};
+function visibles(l){return l.filter(function(x){return !OCULTAS[x.r]})}
 var MESN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 
 /* En cuánto se vendería cada factura de compra (precios de venta) y la utilidad sobre lo que costó. */
@@ -292,7 +295,7 @@ function render(){
   /* rutas */
   var cliVer=st.v==="p"&&st.cli;
   document.getElementById("bloque-ruta").hidden=false;
-  var rutas=["01","04","02","05"];
+  var rutas=["01","02"];
   if(st.v==="f"){if(FACT.some(function(x){return x.r==="xx"}))rutas.push("xx")}
   else if(PAG.some(function(x){return x.r==="ot"}))rutas.push("ot");
   var h="";
@@ -468,6 +471,7 @@ function cargar(clave){
       var mes=f[0]+"-"+f[1];
       FACT.push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:codigoRuta(c[4]),nc:String(c[2]).trim()==="91",id:String(c[0]),n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
     });
+    FACT=visibles(FACT);
     PAGRUTA={};FACT.forEach(function(x){if(x.pg)PAGRUTA[x.r]=1});
     juntar();render();
   });
@@ -499,7 +503,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.g
 
 var CLAVE="2PACX-1vQWhhrbLmTQoOro1i6ylV40lygU6yjT3wRpdUoynspMZkuheSkrmG4OzFHsi3P5XiXDQ-r5mbbd_SvR";
 function iniciar(clave){
-  descifrar(clave).then(function(o){armarPagos(o);juntar();render()}).catch(function(){});
+  descifrar(clave).then(function(o){armarPagos(o);PAG=visibles(PAG);juntar();render()}).catch(function(){});
   cargar(clave).catch(function(){document.getElementById("corte").textContent="no pude leer las facturas"});
   setInterval(function(){cargar(clave).catch(function(){})},300000);
 }
