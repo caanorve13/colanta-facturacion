@@ -10,7 +10,9 @@ curl -fsSL -m 40 "https://docs.google.com/spreadsheets/d/e/$clave/pub?gid=0&sing
 osascript -l JavaScript probar.js "$PWD" "$tmp/f.csv"
 [ "${1}" = "--probar" ] && exit 0
 v=$(date +%Y-%m-%d-%H%M%S)
-sed -i '' -E "s/var VERSION=\"[^\"]+\"/var VERSION=\"$v\"/" index.html ruta.html
+sed -i '' -E "s/^var VERSION=\"[^\"]+\"/var VERSION=\"$v\"/" index.html ruta.html
+# Se prueba otra vez lo que de verdad se va a subir, ya con la versión puesta.
+osascript -l JavaScript probar.js "$PWD" "$tmp/f.csv" "$v"
 git add index.html ruta.html probar.js publicar.sh
 git commit -qm "$1" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 git push -q

@@ -5,6 +5,15 @@ function run(a){
   var idx=leer(a[0]+'/index.html'),rut=leer(a[0]+'/ruta.html'),t=leer(a[1]);
   var sacar=function(h,n){var m=h.match(new RegExp('function '+n+'\\([\\s\\S]*?\\n}\\n'));if(!m)throw 'falta '+n;return m[0];};
   if(sacar(idx,'rutaDe')!==sacar(rut,'rutaDe'))throw 'rutaDe es distinta en index.html y ruta.html';
+  // Todos los scripts deben compilar y la página debe saber encontrar su propia versión (si no, no se actualiza sola).
+  [idx,rut].forEach(function(h,i){
+    var ss=h.match(/<script>[\s\S]*?<\/script>/g);
+    ss.forEach(function(x){new Function(x.slice(8,-9));});
+    var re=h.match(/t\.match\((\/var VERSION=.*?\/)\)/),v=h.match(/^var VERSION="([^"]+)";$/m);
+    if(!re||!v)throw 'falta la versión en la página '+i;
+    var m=h.match(eval(re[1]));
+    if(!m||m[1]!==v[1]||(a[2]&&v[1]!==a[2]))throw 'la página '+i+' no reconoce su versión';
+  });
   var rutaDe=eval('('+sacar(idx,'rutaDe').trim()+')');
   var csv=eval('('+idx.match(/function csv\(t\)\{[\s\S]*?return rows;\}/)[0]+')');
   [['CENTRO','005','05'],['GUSTAVO VEGA - CENTRO','010',null],['GUSTAVO VEGA - CENTRO','',null],['CENTRO','010','xx'],
