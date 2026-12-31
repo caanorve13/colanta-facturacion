@@ -235,6 +235,7 @@ function cargar(){
     var seen={},F=[];
     csv(t).slice(1).forEach(function(c){
       var iso=fecha(c[9])||fecha(c[1]),tot=Math.round(parseFloat(String(c[6]).replace(/[^0-9.\-]/g,"")));
+      if(/GUSTAVO/i.test(c[4]||""))return; /* app solo de Hugo: las compras de Gustavo van en su propia hoja */
       if(!c[0]||!iso||!tot||seen[c[0]])return;seen[c[0]]=1;
       if(c[0]&&String(c[11]||'').trim())HAYPAGO=1;
       if(codigoRuta(c[4])!==RUTA)return;

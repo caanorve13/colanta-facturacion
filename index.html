@@ -442,6 +442,7 @@ function cargar(clave){
     var seen={};FACT=[];
     csv(t).slice(1).forEach(function(c){
       var f=fecha(c[9])||fecha(c[1]),tot=Math.round(parseFloat(String(c[6]).replace(/[^0-9.\-]/g,"")));
+      if(/GUSTAVO/i.test(c[4]||""))return; /* app solo de Hugo: las compras de Gustavo van en su propia hoja */
       if(!c[0]||!f||!tot||seen[c[0]])return;seen[c[0]]=1;
       var mes=f[0]+"-"+f[1];
       FACT.push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:codigoRuta(c[4]),nc:String(c[2]).trim()==="91",n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
