@@ -15,9 +15,12 @@
 <title>Colanta por ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-08c";
+var VERSION="2026-12-31-094825";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-(function(){try{fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION="([^"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}catch(e){}})();
+/* Con la app abierta también revisa (cada 5 min y al volver a ella) si hay página nueva, y se recarga sola. */
+function revisarVersion(){fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){var m=t.match(/var VERSION="2026-12-31-094825"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}
+revisarVersion();setInterval(revisarVersion,300000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)revisarVersion()});
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -175,6 +178,8 @@ main .wrap{gap:14px;padding-top:12px}
 .bar{height:8px;border-radius:4px}
 .dias .mh{margin:0;padding:10px 14px 6px;background:var(--bg);border-bottom:1px solid var(--soft)}
 .det{border-top:1px solid var(--soft)}
+.aviso-ruta{margin:10px 0 0;padding:10px 14px;border:1px solid #D9A441;border-radius:12px;background:#FFF6E0;color:#5C4308;font-size:14px;line-height:1.4}
+.aviso-ruta[hidden]{display:none}
 .notas .dia{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 </style>
 </head>
@@ -204,6 +209,7 @@ main .wrap{gap:14px;padding-top:12px}
 
     <section id="bloque-ruta">
       <div class="rutas" id="rutas"></div>
+      <p class="aviso-ruta" id="aviso-ruta" role="status" hidden></p>
     </section>
 
     <section id="bloque-cli" hidden>
@@ -233,6 +239,7 @@ var SEM=["dom","lun","mar","mié","jue","vie","sáb"];
 var MESN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 
 var FACT=[];   /* facturas: {mes,d,iso,r,nc,n,t,pg} pg=1 si Colanta ya la cobró con un recibo de caja */
+var RARAS=[];   /* facturas de una ruta que la app no conoce: no se suman, se avisa */
 var PAGRUTA={}; /* rutas de las que llegan recibos de Tesorería (solo en ellas se muestra pagada / falta pagar) */
 var PAG=[];    /* pagos:    {mes,d,iso,r,cli,t} */
 var MESES=[],CORTE="",MINISO="",MAXISO="";
@@ -276,8 +283,7 @@ function render(){
   var cliVer=st.v==="p"&&st.cli;
   document.getElementById("bloque-ruta").hidden=false;
   var rutas=["01","04","02","05"];
-  if(st.v==="f"){if(FACT.some(function(x){return x.r==="xx"}))rutas.push("xx")}
-  else if(PAG.some(function(x){return x.r==="ot"}))rutas.push("ot");
+  if(st.v!=="f"&&PAG.some(function(x){return x.r==="ot"}))rutas.push("ot");
   var h="";
   ["all"].concat(rutas).forEach(function(k){
     var val,sub;
@@ -286,6 +292,10 @@ function render(){
     h+='<button class="rc'+(k==="all"?" todas":"")+'" aria-pressed="'+(st.ruta===k)+'" data-ruta="'+k+'"><span class="t">'+(k==="all"?"":'<span class="dot" style="background:'+COL[k]+'"></span>')+etiquetaRuta(k)+'</span><span class="v">'+val+'</span></button>';
   });
   document.getElementById("rutas").innerHTML=h;
+  var rr=st.v==="f"?RARAS.filter(enRango):[],av=document.getElementById("aviso-ruta"),lug={};
+  rr.forEach(function(x){lug[x.lugar]=1});
+  av.hidden=!rr.length;
+  av.textContent=rr.length?"Hay "+rr.length+(rr.length===1?" factura":" facturas")+" de una ruta que no conozco ("+Object.keys(lug).join(", ")+"), por "+peso(rr.reduce(function(a,x){return a+(x.nc?-x.t:x.t)},0))+". No están sumadas aquí.":"";
 
   /* clientes (solo Pagado) */
   var bc=document.getElementById("bloque-cli");bc.hidden=st.v!=="p";
@@ -423,7 +433,14 @@ function csv(t){var rows=[],row=[],cur="",q=false;for(var i=0;i<t.length;i++){va
   if(q){if(c=='"'){if(t[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
   else if(c=='"')q=true;else if(c==","){row.push(cur);cur=""}else if(c=="\n"){row.push(cur);rows.push(row);row=[];cur=""}else if(c!="\r")cur+=c}
   if(cur||row.length){row.push(cur);rows.push(row)}return rows;}
-function codigoRuta(s){s=(s||"").toUpperCase();if(/FILANDIA|FINLANDIA/.test(s))return"01";if(/SALENTO/.test(s))return"02";if(/POPULAR/.test(s))return"04";if(/CENTRO/.test(s))return"05";return"xx";}
+/* La ruta sale del CÓDIGO exacto de la factura (001, 003, 004, 005), nunca de una palabra del nombre: Gustavo también tiene un «CENTRO».
+   Devuelve la ruta de Hugo, null si es de Gustavo (no es de esta app) o "xx" si no se conoce (no se suma y la app avisa). */
+function rutaDe(nombre,codigo){
+  var n=String(nombre||"").toUpperCase().trim(),c=String(codigo||"").trim();
+  if(/GUSTAVO/.test(n))return null;
+  if(c)return {"001":"01","003":"04","004":"02","005":"05"}[("00"+c).slice(-3)]||"xx";
+  return {"FILANDIA":"01","FINLANDIA":"01","POPULAR":"04","SALENTO":"02","CENTRO":"05"}[n]||"xx";
+}
 function fecha(s){s=(s||"").trim();var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return [m[1],m[2],m[3]];
   m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return [m[3],pad(m[2]),pad(m[1])];return null;}
 function juntar(){
@@ -439,13 +456,13 @@ function juntar(){
 function cargar(clave){
   var url="https://docs.google.com/spreadsheets/d/e/"+clave+"/pub?gid=0&single=true&output=csv&t="+Date.now();
   return fetch(url).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(t){
-    var seen={};FACT=[];
+    var seen={};FACT=[];RARAS=[];
     csv(t).slice(1).forEach(function(c){
       var f=fecha(c[9])||fecha(c[1]),tot=Math.round(parseFloat(String(c[6]).replace(/[^0-9.\-]/g,"")));
-      if(/GUSTAVO/i.test(c[4]||""))return; /* app solo de Hugo: las compras de Gustavo van en su propia hoja */
       if(!c[0]||!f||!tot||seen[c[0]])return;seen[c[0]]=1;
       var mes=f[0]+"-"+f[1];
-      FACT.push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:codigoRuta(c[4]),nc:String(c[2]).trim()==="91",n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
+      var rt=rutaDe(c[4],c[10]);if(rt===null)return;
+      (rt==="xx"?RARAS:FACT).push({mes:mes,d:+f[2],iso:mes+"-"+f[2],r:rt,lugar:String(c[4]||"").trim()||"sin nombre",nc:String(c[2]).trim()==="91",n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
     });
     PAGRUTA={};FACT.forEach(function(x){if(x.pg)PAGRUTA[x.r]=1});
     juntar();render();

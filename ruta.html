@@ -13,9 +13,12 @@
 <title>Mi ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-08";
+var VERSION="2026-12-31-094825";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-(function(){try{fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VERSION="([^"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}catch(e){}})();
+/* Con la app abierta también revisa (cada 5 min y al volver a ella) si hay página nueva, y se recarga sola. */
+function revisarVersion(){fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){var m=t.match(/var VERSION="2026-12-31-094825"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}
+revisarVersion();setInterval(revisarVersion,300000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)revisarVersion()});
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -209,7 +212,14 @@ function csv(t){var rows=[],row=[],cur="",q=false;for(var i=0;i<t.length;i++){va
   if(q){if(c=='"'){if(t[i+1]=='"'){cur+='"';i++}else q=false}else cur+=c}
   else if(c=='"')q=true;else if(c==","){row.push(cur);cur=""}else if(c=="\n"){row.push(cur);rows.push(row);row=[];cur=""}else if(c!="\r")cur+=c}
   if(cur||row.length){row.push(cur);rows.push(row)}return rows;}
-function codigoRuta(s){s=(s||"").toUpperCase();if(/FILANDIA|FINLANDIA/.test(s))return"01";if(/SALENTO/.test(s))return"02";if(/POPULAR/.test(s))return"04";if(/CENTRO/.test(s))return"05";return"xx";}
+/* La ruta sale del CÓDIGO exacto de la factura (001, 003, 004, 005), nunca de una palabra del nombre: Gustavo también tiene un «CENTRO».
+   Devuelve la ruta de Hugo, null si es de Gustavo (no es de esta app) o "xx" si no se conoce (no se suma y la app avisa). */
+function rutaDe(nombre,codigo){
+  var n=String(nombre||"").toUpperCase().trim(),c=String(codigo||"").trim();
+  if(/GUSTAVO/.test(n))return null;
+  if(c)return {"001":"01","003":"04","004":"02","005":"05"}[("00"+c).slice(-3)]||"xx";
+  return {"FILANDIA":"01","FINLANDIA":"01","POPULAR":"04","SALENTO":"02","CENTRO":"05"}[n]||"xx";
+}
 function fecha(s){s=(s||"").trim();var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;}
 function diaTxt(iso){var p=iso.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return '<span class="n">'+(+p[2])+' '+MESN[+p[1]-1].slice(0,3)+'<small>'+SEM[d.getDay()]+'</small></span>';}
 function pintar(F){
@@ -235,10 +245,9 @@ function cargar(){
     var seen={},F=[];
     csv(t).slice(1).forEach(function(c){
       var iso=fecha(c[9])||fecha(c[1]),tot=Math.round(parseFloat(String(c[6]).replace(/[^0-9.\-]/g,"")));
-      if(/GUSTAVO/i.test(c[4]||""))return; /* app solo de Hugo: las compras de Gustavo van en su propia hoja */
       if(!c[0]||!iso||!tot||seen[c[0]])return;seen[c[0]]=1;
       if(c[0]&&String(c[11]||'').trim())HAYPAGO=1;
-      if(codigoRuta(c[4])!==RUTA)return;
+      if(rutaDe(c[4],c[10])!==RUTA)return;
       F.push({iso:iso,nc:String(c[2]).trim()==="91"?1:0,n:String(c[0]).replace(/^40111|^401(?=N)/,""),t:tot,pg:String(c[11]||"").trim()?1:0});
     });
     pintar(F);
