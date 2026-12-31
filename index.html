@@ -15,10 +15,10 @@
 <title>Colanta por ruta</title>
 <script>
 /* Si el celular guardó una versión vieja de la página, la cambia por la nueva al abrir. */
-var VERSION="2026-12-31-094825";
+var VERSION="2026-12-31-095043";
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 /* Con la app abierta también revisa (cada 5 min y al volver a ella) si hay página nueva, y se recarga sola. */
-function revisarVersion(){fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){var m=t.match(/var VERSION="2026-12-31-094825"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}
+function revisarVersion(){fetch(location.pathname+"?nc="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){var m=t.match(/var VERSION="2026-12-31-095043"]+)"/);if(m&&m[1]!==VERSION)location.replace(location.pathname+"?v="+m[1]+location.hash)}).catch(function(){})}
 revisarVersion();setInterval(revisarVersion,300000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)revisarVersion()});
 </script>
